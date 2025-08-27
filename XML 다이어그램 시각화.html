@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Draw.io XML 시각화 도구</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            padding: 30px;
+            text-align: center;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .input-section {
+            padding: 30px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+            transition: all 0.3s ease;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #4ecdc4;
+            box-shadow: 0 0 0 3px rgba(78, 205, 196, 0.1);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: linear-gradient(45deg, #ff6b6b, #ff8e8e);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 107, 107, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.4);
+        }
+
+        .clear-btn {
+            background: linear-gradient(45deg, #95a5a6, #bdc3c7) !important;
+            box-shadow: 0 4px 15px rgba(149, 165, 166, 0.3) !important;
+        }
+
+        .clear-btn:hover {
+            box-shadow: 0 6px 20px rgba(149, 165, 166, 0.4) !important;
+        }
+
+        .viewer-section {
+            padding: 30px;
+            min-height: 400px;
+        }
+
+        .viewer-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #e74c3c;
+            transition: all 0.3s ease;
+        }
+
+        .status-indicator.active {
+            background: #2ecc71;
+            box-shadow: 0 0 10px rgba(46, 204, 113, 0.5);
+        }
+
+        #diagram-viewer {
+            width: 100%;
+            height: 500px;
+            border: 2px dashed #e0e0e0;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 18px;
+            background: #fafafa;
+            transition: all 0.3s ease;
+        }
+
+        #diagram-viewer.has-content {
+            border: 2px solid #4ecdc4;
+            background: white;
+        }
+
+        .error {
+            color: #e74c3c;
+            background: #ffeaea;
+            border: 1px solid #f5c6cb;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+
+        .sample-section {
+            background: #f8f9fa;
+            padding: 20px;
+            margin-top: 20px;
+            border-radius: 10px;
+            border-left: 5px solid #4ecdc4;
+        }
+
+        .sample-title {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .sample-xml {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 100px;
+            overflow-y: auto;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4ecdc4;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 Draw.io XML 시각화 도구</h1>
+            <p>XML 다이어그램 데이터를 붙여넣으면 바로 시각화됩니다</p>
+        </div>
+
+        <div class="input-section">
+            <div class="input-group">
+                <label for="xml-input">📋 XML 다이어그램 데이터를 입력하세요:</label>
+                <textarea id="xml-input" placeholder='&lt;diagram id="..." name="..."&gt;...&lt;/diagram&gt; 형태의 XML을 붙여넣으세요'></textarea>
+            </div>
+            
+            <div class="btn-group">
+                <button onclick="visualizeDiagram()">🔍 다이어그램 시각화</button>
+                <button class="clear-btn" onclick="clearAll()">🗑️ 초기화</button>
+                <button onclick="loadSample()">📄 샘플 로드</button>
+            </div>
+
+            <div class="sample-section">
+                <div class="sample-title">💡 사용법:</div>
+                <p>1. Draw.io에서 생성된 XML 데이터를 위 텍스트 영역에 붙여넣기</p>
+                <p>2. "다이어그램 시각화" 버튼 클릭</p>
+                <p>3. 아래에서 시각화된 다이어그램 확인</p>
+            </div>
+        </div>
+
+        <div class="viewer-section">
+            <div class="viewer-title">
+                🖼️ 다이어그램 뷰어 
+                <span class="status-indicator" id="status-indicator"></span>
+            </div>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>다이어그램을 로드하는 중...</p>
+            </div>
+            
+            <div id="diagram-viewer">
+                다이어그램을 로드하려면 위에 XML을 입력하고 "시각화" 버튼을 클릭하세요
+            </div>
+            
+            <div id="error-container"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentXML = '';
+
+        function showLoading() {
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('diagram-viewer').style.display = 'none';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').classList.remove('active');
+            document.getElementById('diagram-viewer').style.display = 'flex';
+        }
+
+        function showError(message) {
+            const errorContainer = document.getElementById('error-container');
+            errorContainer.innerHTML = `<div class="error">❌ ${message}</div>`;
+            document.getElementById('status-indicator').classList.remove('active');
+        }
+
+        function clearError() {
+            document.getElementById('error-container').innerHTML = '';
+        }
+
+        function updateStatus(active) {
+            const indicator = document.getElementById('status-indicator');
+            if (active) {
+                indicator.classList.add('active');
+            } else {
+                indicator.classList.remove('active');
+            }
+        }
+
+        function extractDiagramData(xmlString) {
+            try {
+                // XML에서 diagram 태그의 내용 추출
+                const match = xmlString.match(/<diagram[^>]*>([^<]+)<\/diagram>/);
+                if (!match) {
+                    throw new Error('유효한 diagram 태그를 찾을 수 없습니다');
+                }
+                return match[1];
+            } catch (e) {
+                throw new Error('XML 파싱 실패: ' + e.message);
+            }
+        }
+
+        function createDrawioEmbed(diagramData) {
+            return `
+                <iframe 
+                    frameborder="0" 
+                    style="width:100%;height:500px;" 
+                    src="https://viewer.diagrams.net/?highlight=0000ff&edit=_blank&layers=1&nav=1&title=Diagram#R${encodeURIComponent(diagramData)}">
+                </iframe>
+            `;
+        }
+
+        function visualizeDiagram() {
+            const xmlInput = document.getElementById('xml-input').value.trim();
+            
+            if (!xmlInput) {
+                showError('XML 데이터를 입력해주세요');
+                return;
+            }
+
+            showLoading();
+            clearError();
+
+            try {
+                // XML에서 다이어그램 데이터 추출
+                const diagramData = extractDiagramData(xmlInput);
+                currentXML = xmlInput;
+
+                // 다이어그램 뷰어 업데이트
+                const viewer = document.getElementById('diagram-viewer');
+                viewer.innerHTML = createDrawioEmbed(diagramData);
+                viewer.classList.add('has-content');
+
+                updateStatus(true);
+                
+                setTimeout(() => {
+                    hideLoading();
+                }, 1000);
+
+            } catch (error) {
+                hideLoading();
+                showError(error.message);
+                console.error('시각화 오류:', error);
+            }
+        }
+
+        function clearAll() {
+            document.getElementById('xml-input').value = '';
+            document.getElementById('diagram-viewer').innerHTML = '다이어그램을 로드하려면 위에 XML을 입력하고 "시각화" 버튼을 클릭하세요';
+            document.getElementById('diagram-viewer').classList.remove('has-content');
+            clearError();
+            updateStatus(false);
+            currentXML = '';
+        }
+
+        function loadSample() {
+            const sampleXML = `<diagram id="kuo4S4xQ99XhcTOHMEM0" name="#1 소개">7Zhbj6IwFMc/DY8aKBfZR68zTuJmdt3sPG4qVGgWKFPKqPvp9xTKLeLuTOIYE33B8j+np5f/T6xo5jTeP3Cchivmk0hDur/XzJmGkGEaOnxI5VAqjmGVQsCpr5IaYU3/ECWqfkFOfZJ1EgVjkaBpV/RYkhBPdDTMOdt107Ys6o6a4oAcCWsPR8fqC/VFWKqurTf6I6FBWI1s6CoS4ypZCVmIfbZrSeZcM6ecMVG24v2URHLzqn0p+y1OROuJcZKI93RgPweLJ325YdvDr2+Ou/VexfNAVXnDUa4WrCEngnqTLYOyMGtxUFvhvOasCgyywqgxJCA73TdBaAXlpwml9WUiOPNzT1CWVIU3vEkqFZhzOVolo87AiLM88Ylchg7hXUgFWafYk9EdUAdaKOII7oy6d3tbqjUSLsi+JalteiAsJoIfIKWKVpYpZl11u2sAcCqbw5b5jtKwYi6oKze2QEM58wGX0EmXNu+yyAWLiu0+cumDXp8q9BJiUWxQsZYdgUueyatmLiAHx9KkZJOl/3K9ljcnSQADRdduHNEggbYHdhMOgrSZwvd3rAIx9X3ZfcIJLARvilKSo5TRRBRO2RPNnsnhoFwuWLneorqcoHomIfdz4DJ66EKjHrqsz6LLPANd50HrqIox/E6wJws8MvY7u3l07A46yO5Bx7gkOtb1ooOGK5YEDOKz+yOny019KGtxUz+GLsKNfb3cmMOvcIiF8NP6jk0Xm1EPNvYlsXGuFxtrON+nYFx2J+eYHMvsIefLJckZXS859hBC46LCDOwLkhuHxzL+f8q5LDzu9cLjSHh+hPL3asXeKJFnHX38vLx5hrp/svpOPOhMJx64bV7iFLHWqzBz/hc=</diagram>`;
+            
+            document.getElementById('xml-input').value = sampleXML;
+            visualizeDiagram();
+        }
+
+        // 엔터키로 시각화 실행
+        document.getElementById('xml-input').addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                visualizeDiagram();
+            }
+        });
+
+        // 페이지 로드시 샘플 자동 로드
+        window.addEventListener('load', function() {
+            loadSample();
+        });
+    </script>
+</body>
+</html>
